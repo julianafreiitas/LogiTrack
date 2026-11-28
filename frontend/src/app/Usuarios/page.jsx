@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, FileText, MapPin, Package, Plus, Search, ShieldCheck, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, FileText, MapPin, Package, Plus, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import Aside from "../components/aside";
 import Header from "../components/header";
 import { API_URL } from "../lib/api";
@@ -51,6 +51,8 @@ export default function Usuarios() {
   const [novoAdmin, setNovoAdmin] = useState(FORM_ADMIN_VAZIO);
   const [erroAdmin, setErroAdmin] = useState("");
   const [enviandoAdmin, setEnviandoAdmin] = useState(false);
+  const [excluindoAdminId, setExcluindoAdminId] = useState(null);
+  const [erroExclusaoAdmin, setErroExclusaoAdmin] = useState("");
 
   const carregarResumo = useCallback(async () => {
     try {
@@ -160,13 +162,36 @@ export default function Usuarios() {
     }
   }
 
-  const colunas = aba === "Clientes" ? 5 : 3;
+  async function excluirAdministrador(administrador) {
+    if (!window.confirm(`Deseja excluir o administrador ${administrador.nome}?`)) return;
+
+    setExcluindoAdminId(administrador.id);
+    setErroExclusaoAdmin("");
+    try {
+      const resposta = await fetch(`${API_URL}/usuarios/administradores/${administrador.id}`, {
+        method: "DELETE",
+        headers: cabecalhosAdmin(),
+      });
+      const corpo = await lerJson(resposta);
+      if (!resposta.ok) throw new Error(corpo?.message || "Não foi possível excluir o administrador.");
+
+      setPagina(1);
+      setRecarregar((valor) => valor + 1);
+      carregarResumo();
+    } catch (erro) {
+      setErroExclusaoAdmin(erro.message || "Não foi possível conectar à API.");
+    } finally {
+      setExcluindoAdminId(null);
+    }
+  }
+
+  const colunas = aba === "Clientes" ? 5 : 4;
 
   return (
-    <div className="dash-container">
+    <div className="dash-container usuarios-page">
       <Aside />
       <main className="dash">
-        <Header />
+        <Header showSearch={false} />
         <section className="usuarios-content" aria-label="Gerenciamento de usuários">
           <div className="usuarios-heading">
             <p className="eyebrow">VISÃO GERAL / USUÁRIOS</p>
@@ -239,12 +264,15 @@ export default function Usuarios() {
               />
             </label>
 
+            {aba === "Administradores" && erroExclusaoAdmin && (
+              <p className="usuarios-admin-delete-error" role="alert">{erroExclusaoAdmin}</p>
+            )}
+
             {aba === "Administradores" && formAberto && (
               <form className="usuarios-admin-form" onSubmit={adicionarAdministrador}>
                 <label>
                   <span>Nome completo</span>
                   <input
-                    autoFocus
                     required
                     maxLength={100}
                     value={novoAdmin.nome}
@@ -290,6 +318,7 @@ export default function Usuarios() {
                     <th>{aba === "Clientes" ? "Cliente" : "Administrador"}</th>
                     <th>E-mail</th>
                     <th>{aba === "Clientes" ? "Última solicitação" : "Último acesso"}</th>
+                    {aba === "Administradores" && <th>Ações</th>}
                     {aba === "Clientes" && (
                       <>
                         <th>Status</th>
@@ -309,6 +338,21 @@ export default function Usuarios() {
                       </td>
                       <td>{usuario.email}</td>
                       <td>{(aba === "Clientes" ? usuario.ultimaSolicitacao : usuario.ultimoAcesso) || "—"}</td>
+                      {aba === "Administradores" && (
+                        <td>
+                          <button
+                            type="button"
+                            className="usuarios-delete-admin"
+                            onClick={() => excluirAdministrador(usuario)}
+                            disabled={excluindoAdminId === usuario.id}
+                            aria-label={`Excluir administrador ${usuario.nome}`}
+                            title={`Excluir ${usuario.nome}`}
+                          >
+                            <Trash2 size={15} />
+                            <span>{excluindoAdminId === usuario.id ? "Excluindo..." : "Excluir"}</span>
+                          </button>
+                        </td>
+                      )}
                       {aba === "Clientes" && (
                         <>
                           <td>

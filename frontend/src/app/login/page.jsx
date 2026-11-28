@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
-import { chamarApi, salvarSessaoAdmin, salvarSessaoCliente } from "../lib/identificacao";
+import { chamarApi, salvarSessaoAdmin, salvarSessaoCliente, salvarSessaoMotorista } from "../lib/identificacao";
 import "./page.css";
 
 export default function Login() {
@@ -26,6 +26,14 @@ export default function Login() {
     setCarregando(true);
     try {
       const opcoes = { method: "POST", body: JSON.stringify({ email, senha }) };
+      try {
+        const resultadoMotorista = await chamarApi("/auth/motorista/login", opcoes);
+        salvarSessaoMotorista(resultadoMotorista.motorista, resultadoMotorista.token);
+        router.replace("/MinhasEntregas");
+        return;
+      } catch (falhaMotorista) {
+        if (falhaMotorista.status !== 401) throw falhaMotorista;
+      }
       let resultadoCliente = null;
       try {
         resultadoCliente = await chamarApi("/auth/cliente/login", opcoes);

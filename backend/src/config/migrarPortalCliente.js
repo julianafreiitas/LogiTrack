@@ -4,6 +4,9 @@ const CAMPOS = {
   usuarios: {
     ultimo_acesso: "TIMESTAMP NULL DEFAULT NULL",
   },
+  motoristas: {
+    senha: "VARCHAR(255) DEFAULT NULL",
+  },
   cadastro: {
     cpf: "VARCHAR(20) DEFAULT NULL",
     nascimento: "DATE DEFAULT NULL",
@@ -57,6 +60,13 @@ export async function migrarPortalCliente() {
         await pool.query(`ALTER TABLE \`${tabela}\` ADD COLUMN \`${coluna}\` ${definicao}`);
       }
     }
+  }
+
+  const [[colunaCategoriaCnh]] = await pool.query(
+    "SELECT CHARACTER_MAXIMUM_LENGTH AS tamanho FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'motoristas' AND COLUMN_NAME = 'categoria_cnh'",
+  );
+  if (colunaCategoriaCnh && Number(colunaCategoriaCnh.tamanho) < 40) {
+    await pool.query("ALTER TABLE motoristas MODIFY categoria_cnh VARCHAR(40) DEFAULT NULL");
   }
 
   const [[statusEntrega]] = await pool.query(

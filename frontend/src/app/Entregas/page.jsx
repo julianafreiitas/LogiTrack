@@ -97,10 +97,10 @@ export default function Entregas() {
   }), [deliveries, query, status]);
 
   return (
-    <div className="dash-container">
+    <div className="dash-container deliveries-page">
       <Aside />
       <main className="dash">
-       <Header/>
+       <Header showSearch={false} />
 
         <section className="delivery-content" aria-label="Pedidos e entregas">
           <div className="delivery-title-row">

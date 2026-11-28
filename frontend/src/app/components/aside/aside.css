@@ -31,7 +31,29 @@
 }
 
 .container_mapa > .delivery-map-page {
-    margin-left: 138px;
+    margin-left: 210px;
+}
+
+@media (max-width: 1099px) and (min-width: 701px) {
+    .container_mapa > .delivery-map-page {
+        margin-left: 138px;
+    }
+}
+
+@media (max-width: 700px) {
+    .container_mapa .sidebar {
+        position: relative;
+        left: auto;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+    }
+
+    .container_mapa > .delivery-map-page {
+        width: 100%;
+        min-height: 0;
+        margin-left: 0;
+    }
 }
 
 .logo {

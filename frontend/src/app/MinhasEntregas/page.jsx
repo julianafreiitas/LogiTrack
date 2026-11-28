@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Clock3, MapPin, Package, PackageX, Search, Send, Truck, X } from "lucide-react";
 import Aside from "../components/aside";
 import DeliveryBanner from "../components/DeliveryBanner";
-import SeletorIdentificacao from "../components/SeletorIdentificacao";
-import { chamarApi, useIdentificacao } from "../lib/identificacao";
+import { chamarApi, registrarCancelamentoNotificado, useMotoristaSession } from "../lib/identificacao";
 import "../Dash/pageDash.css";
 import "../Funcionarios/pageFuncionarios.css";
 import "./cancelamento.css";
@@ -28,7 +27,7 @@ function nomeStatus(status) {
 
 export default function MinhasEntregas() {
   const router = useRouter();
-  const motorista = useIdentificacao("motorista");
+  const motorista = useMotoristaSession();
   const [resumo, setResumo] = useState(null);
   const [aba, setAba] = useState("pendente");
   const [busca, setBusca] = useState("");
@@ -38,8 +37,6 @@ export default function MinhasEntregas() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [avisoCancelamento, setAvisoCancelamento] = useState(null);
-  const cancelamentosVistos = useRef({ motoristaId: null, codigos: new Set() });
-  const rotaInicialAplicada = useRef(false);
   const pedidoInicialAplicado = useRef(false);
   const [versao, setVersao] = useState(0); // aumenta para recarregar resumo e lista após uma mudança
 
@@ -48,14 +45,7 @@ export default function MinhasEntregas() {
     return () => clearTimeout(espera);
   }, [busca]);
 
-  useEffect(() => {
-    if (!motorista.pronto || rotaInicialAplicada.current) return;
-    const parametros = new URLSearchParams(window.location.search);
-    const motoristaDoPedido = Number(parametros.get("motorista"));
-    if (motorista.lista.some((item) => item.id === motoristaDoPedido)) motorista.escolher(motoristaDoPedido);
-    if (parametros.has("pedido")) setAba("pendente");
-    rotaInicialAplicada.current = true;
-  }, [motorista.pronto, motorista.lista, motorista.escolher]);
+  useEffect(() => { if (motorista.pronto && !motorista.id) router.replace("/login"); }, [motorista.pronto, motorista.id, router]);
 
   useEffect(() => {
     if (!motorista.id) return;
@@ -132,15 +122,11 @@ export default function MinhasEntregas() {
   }, [motorista.id, router]);
 
   const verificarCancelamentos = useCallback(async () => {
-    if (!motorista.id) return;
-    if (cancelamentosVistos.current.motoristaId !== motorista.id) {
-      cancelamentosVistos.current = { motoristaId: motorista.id, codigos: new Set() };
-    }
+    if (!motorista.id || avisoCancelamento) return;
     const dados = await chamarApi(`/portal/motorista/${motorista.id}/entregas?status=Cancelado&limite=50`);
-    const novas = dados.itens.filter((item) => !cancelamentosVistos.current.codigos.has(item.codigo));
-    for (const item of novas) cancelamentosVistos.current.codigos.add(item.codigo);
-    if (novas.length) setAvisoCancelamento((atual) => atual ?? novas[0]);
-  }, [motorista.id]);
+    const cancelada = dados.itens.find((item) => registrarCancelamentoNotificado(motorista.id, item.codigo));
+    if (cancelada) setAvisoCancelamento(cancelada);
+  }, [motorista.id, avisoCancelamento]);
 
   useEffect(() => {
     if (!motorista.id) return undefined;
@@ -162,7 +148,6 @@ export default function MinhasEntregas() {
             <Search size={20} />
             <input value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar entrega..." aria-label="Buscar entrega" />
           </label>
-          <SeletorIdentificacao rotulo="Testando como" lista={motorista.lista} id={motorista.id} onChange={(novo) => { motorista.escolher(novo); setResumo(null); setSelecionadaId(null); }} />
           <div className="ft-profile" aria-label={`Perfil de ${nome}`}>
             <span className="ft-profile-avatar">{motorista.atual?.iniciais ?? "--"}</span>
             <span className="ft-profile-name">{nome}</span>
@@ -248,7 +233,7 @@ export default function MinhasEntregas() {
           <section className="driver-cancel-modal" role="dialog" aria-modal="true" aria-labelledby="driver-cancel-title">
             <button type="button" className="driver-cancel-close" aria-label="Fechar aviso" onClick={() => setAvisoCancelamento(null)}><X size={19} /></button>
             <span className="driver-cancel-icon"><PackageX size={25} /></span>
-            <h2 id="driver-cancel-title">Pedido cancelado pelo cliente</h2>
+            <h2 id="driver-cancel-title">Pedido cancelado</h2>
             <p><strong>{avisoCancelamento.codigo}</strong> · {avisoCancelamento.cliente}</p>
             {avisoCancelamento.precisaDevolucao ? (
               <div className="driver-return-instruction"><strong>Devolva o produto ao ponto de coleta.</strong><span>{avisoCancelamento.coleta || "Confira o endereço de coleta nos detalhes do pedido."}</span></div>

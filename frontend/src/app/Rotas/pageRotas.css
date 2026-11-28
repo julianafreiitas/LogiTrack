@@ -254,3 +254,30 @@
         min-height: 220px;
     }
 }
+.rotas-page {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.rotas-page > .dash {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.rotas-page-content {
+    height: calc(100dvh - 76px);
+    overflow: hidden;
+}
+
+.rotas-map-container {
+    height: clamp(220px, calc(100dvh - 500px), 560px);
+}
+
+@media (max-width: 700px) {
+    .rotas-map-container {
+        height: 220px;
+    }
+}
+

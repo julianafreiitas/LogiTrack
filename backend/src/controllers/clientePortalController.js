@@ -112,7 +112,7 @@ export async function cancelarPedido(request, response) {
     await pool.query(`UPDATE motoristas SET
       status = CASE WHEN status = 'Indisponível' THEN status
         WHEN EXISTS (SELECT 1 FROM entregas WHERE id_motorista = ? AND status IN ('Em Rota', 'Saiu para Entrega', 'A Caminho')) THEN 'Em rota'
-        ELSE 'DisponÃ­vel' END,
+        ELSE 'Disponível' END,
       entregas_hoje = (SELECT COUNT(*) FROM entregas WHERE id_motorista = ? AND status <> 'Cancelado'
         AND (status IN ('Pendente', 'Em Rota', 'Saiu para Entrega', 'A Caminho') OR (status = 'Entregue' AND DATE(atualizado_em) = CURDATE())))
       WHERE id_motoristas = ?`, [pedido.id_motorista, pedido.id_motorista, pedido.id_motorista]);

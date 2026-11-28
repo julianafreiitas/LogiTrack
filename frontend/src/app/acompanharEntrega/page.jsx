@@ -54,8 +54,13 @@ export default function AcompanharEntrega() {
     setCancelando(true);
     setErro("");
     try {
-      await chamarApi(`/portal/cliente/rastreio/${encodeURIComponent(pedido.codigo)}/cancelar`, { method: "PATCH" });
-      await carregarPedido(pedido.codigo);
+      const resultado = await chamarApi(`/portal/cliente/rastreio/${encodeURIComponent(pedido.codigo)}/cancelar`, { method: "PATCH" });
+      setPedido((atual) => atual ? {
+        ...atual,
+        status: "Cancelado",
+        texto: "Pedido cancelado",
+        precisaDevolucao: resultado.precisaDevolucao ?? atual.precisaDevolucao,
+      } : atual);
       setModalCancelamento(false);
       setModalSucessoAberto(true);
     } catch (falha) {
@@ -183,9 +188,7 @@ export default function AcompanharEntrega() {
       {modalSucessoAberto && <div className="tracking-modal-overlay">
         <section className="tracking-cancel-modal tracking-success-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-success-title">
           <div className="tracking-modal-icon success"><CheckCircle2 size={30} /></div><h2 id="cancel-success-title">Pedido cancelado!</h2>
-          <p className="tracking-modal-subtitle">O cancelamento foi registrado com sucesso.</p>
-          <div className="tracking-return-info"><strong><Truck size={19} /> Devolução / cancelamento</strong><p>{pedido?.motoristaAtribuido ? "O motorista deverá retornar com o pacote para o endereço de origem." : "O pedido foi cancelado antes da confirmação de retirada pelo motorista."}</p></div>
-          <p className="tracking-return-notice">O status cancelado já aparece no histórico de pedidos.</p>
+          <p className="tracking-modal-subtitle">O pedido <strong>{pedido?.codigo}</strong> foi cancelado.</p>
           <button className="tracking-keep-delivery" type="button" onClick={() => setModalSucessoAberto(false)}>Entendi</button>
         </section>
       </div>}

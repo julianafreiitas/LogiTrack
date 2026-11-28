@@ -7,6 +7,10 @@
     border-bottom: 1px solid #142e45;
 }
 
+.topbar-no-search .account {
+    margin-left: auto;
+}
+
 .search-box {
     display: flex;
     width: min(100%, 142px);

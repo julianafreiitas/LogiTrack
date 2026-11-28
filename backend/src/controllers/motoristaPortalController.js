@@ -1,8 +1,8 @@
 import pool from "../config/database.js";
 import { iniciais, localidade, ruaNumero } from "../utils/endereco.js";
+import { pontoDaCidade } from "../utils/cidades.js";
 
-// Portal do motorista: tudo aqui é filtrado pelo id do motorista da URL.
-// (Enquanto o login real não existe, o front manda o id escolhido no seletor.)
+// Portal do motorista: as rotas conferem o ID da URL contra o ID autenticado no JWT.
 
 const STATUS_VALIDOS = ["Pendente", "Em Rota", "Saiu para Entrega", "A Caminho", "Entregue", "Cancelado"];
 
@@ -70,13 +70,16 @@ function inteiro(valor, padrao, minimo, maximo) {
 // Confere o id da URL e carrega o motorista em request.motorista
 export async function exigirMotorista(request, response, next) {
   const id = Number(request.params.id);
+  if (request.usuario?.tipo !== "motorista" || Number(request.usuario.id) !== id) {
+    return response.status(403).json({ message: "Acesso não autorizado para este motorista." });
+  }
   if (!Number.isInteger(id) || id < 1) {
     return response.status(400).json({ message: "Id de motorista inválido." });
   }
 
   // POINT é gravado como (x = longitude, y = latitude)
   const [[motorista]] = await pool.query(
-    `SELECT id_motoristas AS id, nome, cidade_base AS cidade, veiculo, status,
+    `SELECT id_motoristas AS id, nome, cidade_base AS cidade, veiculo, status, situacao,
             ST_Y(localizacao_atual) AS lat, ST_X(localizacao_atual) AS lng
      FROM motoristas WHERE id_motoristas = ?`,
     [id],
@@ -85,17 +88,12 @@ export async function exigirMotorista(request, response, next) {
   if (!motorista) {
     return response.status(404).json({ message: "Motorista não encontrado." });
   }
+  if (motorista.situacao !== "Ativo") {
+    return response.status(403).json({ message: "A conta deste motorista está inativa." });
+  }
 
   request.motorista = motorista;
   next();
-}
-
-// Lista usada pelo seletor de identificação provisória
-export async function listarMotoristasDoPortal(request, response) {
-  const [linhas] = await pool.query(
-    `SELECT id_motoristas AS id, nome FROM motoristas WHERE situacao = 'Ativo' ORDER BY id_motoristas`,
-  );
-  response.json(linhas.map((linha) => ({ id: linha.id, nome: linha.nome, iniciais: iniciais(linha.nome) })));
 }
 
 export async function resumoDoMotorista(request, response) {
@@ -139,6 +137,59 @@ export async function resumoDoMotorista(request, response) {
       abertas: emAndamento + pendentes,
     },
   });
+}
+
+export async function perfilDoMotorista(request, response) {
+  const [[motorista]] = await pool.query(
+    `SELECT id_motoristas AS id, nome, email, telefone, cpf, cidade_base AS cidade,
+            veiculo, cnh, categoria_cnh AS categoria, situacao
+     FROM motoristas WHERE id_motoristas = ?`,
+    [request.usuario.id],
+  );
+  if (!motorista || motorista.situacao !== "Ativo") {
+    return response.status(404).json({ message: "Perfil do motorista não encontrado." });
+  }
+  response.json(motorista);
+}
+
+export async function atualizarPerfilDoMotorista(request, response) {
+  const id = Number(request.usuario.id);
+  const nome = String(request.body?.nome ?? "").trim();
+  const email = String(request.body?.email ?? "").trim().toLowerCase();
+  const telefone = String(request.body?.telefone ?? "").trim();
+  const cpfDigitos = String(request.body?.cpf ?? "").replace(/\D/g, "");
+  const cnh = String(request.body?.cnh ?? "").replace(/\D/g, "");
+  const cidade = String(request.body?.cidade ?? "").trim();
+  const veiculo = String(request.body?.veiculo ?? "").trim();
+
+  if (!nome || !email || !telefone || !cidade || !veiculo) {
+    return response.status(400).json({ message: "Preencha nome, e-mail, telefone, cidade base e veículo." });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return response.status(400).json({ message: "Informe um e-mail válido." });
+  }
+  if (cpfDigitos.length !== 11) return response.status(400).json({ message: "Informe um CPF válido com 11 dígitos." });
+  if (cnh.length > 11) return response.status(400).json({ message: "A CNH deve ter no máximo 11 dígitos." });
+
+  const cpf = `${cpfDigitos.slice(0, 3)}.${cpfDigitos.slice(3, 6)}.${cpfDigitos.slice(6, 9)}-${cpfDigitos.slice(9)}`;
+  const [[duplicado]] = await pool.query(
+    "SELECT id_motoristas FROM motoristas WHERE (email = ? OR cpf = ?) AND id_motoristas <> ? LIMIT 1",
+    [email, cpf, id],
+  );
+  if (duplicado) return response.status(409).json({ message: "Este e-mail ou CPF já está em uso por outro motorista." });
+
+  const [[atual]] = await pool.query("SELECT cidade_base AS cidade FROM motoristas WHERE id_motoristas = ? AND situacao = 'Ativo'", [id]);
+  if (!atual) return response.status(404).json({ message: "Perfil do motorista não encontrado." });
+
+  await pool.query(
+    `UPDATE motoristas SET nome = ?, email = ?, telefone = ?, cpf = ?, cnh = ?,
+       cidade_base = ?, veiculo = ? ${cidade !== atual.cidade ? ", localizacao_atual = ST_GeomFromText(?)" : ""}
+     WHERE id_motoristas = ?`,
+    [nome, email, telefone, cpf, cnh || null, cidade, veiculo,
+      ...(cidade !== atual.cidade ? [pontoDaCidade(cidade)] : []), id],
+  );
+
+  return perfilDoMotorista(request, response);
 }
 
 // GET ?status=&busca=&dias=&pagina=&limite=

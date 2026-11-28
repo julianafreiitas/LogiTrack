@@ -1,0 +1,2 @@
+ALTER TABLE motoristas
+  ADD COLUMN senha VARCHAR(255) DEFAULT NULL AFTER email;

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Search, Package, Check, Clock3, CircleAlert, MapPin, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Aside from "../components/aside";
 import DeliveryBanner from "../components/DeliveryBanner";
-import SeletorIdentificacao from "../components/SeletorIdentificacao";
-import { chamarApi, useIdentificacao } from "../lib/identificacao";
+import { chamarApi, useMotoristaSession } from "../lib/identificacao";
 import "../Dash/pageDash.css";
 import "./pageFuncionarios.css";
 
@@ -17,7 +17,8 @@ const PERIODOS = [
 const POR_PAGINA = 5;
 
 export default function Funcionarios() {
-  const motorista = useIdentificacao("motorista");
+  const router = useRouter();
+  const motorista = useMotoristaSession();
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -27,6 +28,8 @@ export default function Funcionarios() {
   const [tabela, setTabela] = useState({ itens: [], total: 0, totalPaginas: 1 });
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+
+  useEffect(() => { if (motorista.pronto && !motorista.id) router.replace("/login"); }, [motorista.pronto, motorista.id, router]);
 
   // espera o motorista parar de digitar antes de buscar
   useEffect(() => {
@@ -81,14 +84,13 @@ export default function Funcionarios() {
             <Search size={20} />
             <input value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar entrega..." aria-label="Buscar entrega" />
           </label>
-          <SeletorIdentificacao rotulo="Testando como" lista={motorista.lista} id={motorista.id} onChange={(novo) => { motorista.escolher(novo); setResumo(null); setPagina(1); }} />
           <div className="ft-profile" aria-label={`Perfil de ${nome}`}>
             <span className="ft-profile-avatar">{iniciais}</span>
             <span className="ft-profile-name">{nome}</span>
           </div>
         </header>
         <DeliveryBanner title="Início" subtitle="Acompanhe suas entregas e gerencie seu dia." />
-        {(erro || motorista.erro) && <p className="aviso-erro" role="alert">{erro || motorista.erro}</p>}
+        {erro && <p className="aviso-erro" role="alert">{erro}</p>}
         <section className="ft-stats" aria-label="Resumo das entregas">
           <article><span className="ft-stat-icon all"><Package size={34} /></span><div><p>Total de Entregas</p><strong>{numero(resumo?.total)}</strong></div></article>
           <article><span className="ft-stat-icon done"><Check size={36} /></span><div><p>Entregues</p><strong>{numero(resumo?.entregues)}</strong></div></article>

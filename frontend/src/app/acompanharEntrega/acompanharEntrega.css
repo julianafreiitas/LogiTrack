@@ -1754,3 +1754,54 @@
     font-size: 9px;
   }
 }
+
+@media (min-width: 761px) {
+  .tracking-page-shell {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tracking-page-shell > .header-users {
+    flex: 0 0 78px;
+  }
+
+  .tracking-page-content {
+    display: flex;
+    height: calc(100vh - 78px);
+    height: calc(100dvh - 78px);
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .tracking-page-content > .tracking-hero-banner {
+    min-height: clamp(112px, 18vh, 184px) !important;
+    flex: 0 0 auto;
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  .tracking-overview,
+  .tracking-bottom-grid {
+    min-height: 0;
+    flex: 1 1 0;
+  }
+
+  .tracking-overview {
+    margin-top: 10px;
+  }
+
+  .tracking-bottom-grid {
+    margin-top: 8px;
+  }
+
+  .tracking-cancel-action {
+    flex: 0 0 auto;
+    margin: 8px 0 0;
+  }
+}

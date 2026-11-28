@@ -110,7 +110,7 @@ export default function PerfilCliente() {
             name={id}
             type={type}
             autoComplete={autoComplete}
-            value={dados[id]}
+            value={dados[id] ?? ""}
             onChange={atualizarCampo}
           />
         </div>

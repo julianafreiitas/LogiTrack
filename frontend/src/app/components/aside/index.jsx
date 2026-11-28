@@ -4,6 +4,7 @@ import "./aside.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, LogOut, Map, Package, UserRound, Users } from "lucide-react";
+import { limparSessaoMotorista } from "../../lib/identificacao";
 
 const navigation = [
   { name: "Dashboard", href: "/Dash", icon: LayoutDashboard },
@@ -48,7 +49,7 @@ export default function Aside({ variant = "default" }) {
         })}
       </nav>
       <p className="sidebar-footer">LogiTrack &middot;</p>
-      <Link className="logout-button" href="/login">
+      <Link className="logout-button" href="/login" onClick={() => { if (variant === "employee") limparSessaoMotorista(); }}>
         <LogOut size={19} strokeWidth={2} />
         <span>Sair</span>
       </Link>

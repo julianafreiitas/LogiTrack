@@ -24,14 +24,12 @@ const labelStyle = {
 export default function DeliveryForm({ onCreated }) {
   const [clientName, setClientName] = useState('');
   const [address, setAddress] = useState('');
-  const [result, setResult] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setResult(null);
     setErrorMessage(null);
 
     try {
@@ -48,7 +46,6 @@ export default function DeliveryForm({ onCreated }) {
         return;
       }
 
-      setResult(data);
       setClientName('');
       setAddress('');
 
@@ -128,28 +125,6 @@ export default function DeliveryForm({ onCreated }) {
         <p style={{ margin: '14px 0 0', fontSize: '13px', color: '#f87171' }}>{errorMessage}</p>
       )}
 
-      {result && (
-        <div
-          style={{
-            marginTop: '14px',
-            padding: '12px',
-            borderRadius: '8px',
-            border: '1px solid #166534',
-            background: 'rgba(74, 222, 128, 0.08)',
-            fontSize: '13px',
-            color: '#4ade80',
-          }}
-        >
-          <p style={{ margin: 0, fontWeight: 600 }}>{result.message}</p>
-          <p style={{ margin: '6px 0 0' }}>
-            {result.data?.codigoRastreio} · Lat {Number(result.data?.latitude).toFixed(5)} · Lng{' '}
-            {Number(result.data?.longitude).toFixed(5)}
-          </p>
-          {result.data?.enderecoEncontrado && (
-            <p style={{ margin: '6px 0 0', color: '#94a3b8' }}>{result.data.enderecoEncontrado}</p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

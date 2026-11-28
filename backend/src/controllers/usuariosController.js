@@ -297,3 +297,42 @@ export async function criarAdministrador(request, response, next) {
     next(error);
   }
 }
+
+export async function excluirAdministrador(request, response, next) {
+  try {
+    const idAdministrador = Number.parseInt(request.params.id, 10);
+    const idSolicitante = Number(request.usuario?.id);
+
+    if (!Number.isInteger(idAdministrador) || idAdministrador <= 0) {
+      return response.status(400).json({ message: "Identificador de administrador inválido." });
+    }
+
+    if (request.usuario?.tipo !== "admin") {
+      return response.status(403).json({ message: "Somente um administrador pode excluir contas administrativas." });
+    }
+
+    if (idAdministrador === idSolicitante) {
+      return response.status(409).json({ message: "Você não pode excluir a própria conta." });
+    }
+
+    const [[{ total }]] = await pool.query(
+      "SELECT COUNT(*) AS total FROM usuarios WHERE tipo = 'admin'"
+    );
+    if (Number(total) <= 1) {
+      return response.status(409).json({ message: "O último administrador não pode ser excluído." });
+    }
+
+    const [resultado] = await pool.query(
+      "DELETE FROM usuarios WHERE id_usuarios = ? AND tipo = 'admin'",
+      [idAdministrador]
+    );
+
+    if (resultado.affectedRows === 0) {
+      return response.status(404).json({ message: "Administrador não encontrado." });
+    }
+
+    return response.json({ message: "Administrador excluído com sucesso." });
+  } catch (error) {
+    next(error);
+  }
+}

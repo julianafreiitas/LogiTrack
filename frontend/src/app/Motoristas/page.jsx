@@ -18,7 +18,7 @@ async function chamarApi(caminho, opcoes = {}) {
   return dados;
 }
 
-const formularioInicial = { nome: "", cpf: "", telefone: "", email: "", cnh: "", categoria: "", status: "Ativo", statusOperacional: "Dispon\u00edvel", cidade: "", veiculo: "", entregas: "0" };
+const formularioInicial = { nome: "", cpf: "", telefone: "", email: "", senha: "", cnh: "", categoria: [], status: "Ativo", statusOperacional: "Dispon\u00edvel", cidade: "", veiculo: "", entregas: "0" };
 const chaveMotorista = (motorista) => motorista.id || motorista.cpf || motorista.nome;
 const categoriasCnh = ["A", "B", "C", "D", "E", "AB", "AC", "AD", "AE"];
 
@@ -66,10 +66,21 @@ export default function Motoristas() {
     const searchable = `${motorista.nome} ${motorista.cidade} ${motorista.veiculo}`.toLocaleLowerCase("pt-BR");
     return matchesStatus && searchable.includes(query.trim().toLocaleLowerCase("pt-BR"));
   }), [motoristas, query, status]);
+  const motoristaEmRota = motoristaSelecionado?.status === "Em rota";
 
   function atualizarFormulario(event) {
     const { name, value } = event.target;
     setFormulario((atual) => ({ ...atual, [name]: value }));
+    setErroCadastro("");
+  }
+
+  function alternarCategoria(categoria) {
+    setFormulario((atual) => ({
+      ...atual,
+      categoria: atual.categoria.includes(categoria)
+        ? atual.categoria.filter((item) => item !== categoria)
+        : [...atual.categoria, categoria],
+    }));
     setErroCadastro("");
   }
 
@@ -100,7 +111,7 @@ export default function Motoristas() {
       telefone: motorista.telefone || "",
       email: motorista.email || "",
       cnh: motorista.cnh || "",
-      categoria: motorista.categoria || "",
+      categoria: motorista.categoria ? motorista.categoria.split(",").map((item) => item.trim()) : [],
       status: motorista.statusCadastro || (motorista.status === "Inativo" ? "Inativo" : "Ativo"),
       statusOperacional: motorista.status === "Inativo" ? "Dispon\u00edvel" : motorista.status,
       cidade: motorista.cidade || "",
@@ -138,8 +149,7 @@ export default function Motoristas() {
     try {
       const atualizado = await chamarApi(`/motoristas/${motoristaSelecionado.id}`, { method: "PUT", body: JSON.stringify(formulario) });
       substituirMotorista(atualizado);
-      setModoEdicao(false);
-      setErroCadastro("");
+      fecharDetalhes();
     } catch (erro) {
       setErroCadastro(erro.message);
     }
@@ -173,10 +183,10 @@ export default function Motoristas() {
   }
 
   return (
-    <div className="dash-container">
+    <div className="dash-container motoristas-page">
       <Aside />
       <main className="dash">
-        <Header />
+        <Header showSearch={false} />
         <section className="motorista-content" aria-label="Motoristas cadastrados">
           <div className="motorista-heading-row">
             <div className="motorista-heading">
@@ -233,15 +243,16 @@ export default function Motoristas() {
             </div>
             <p className="motorista-modal-description" id="motorista-modal-description">Preencha os dados para cadastrar um novo motorista no LogiTrack.</p>
             <form className="motorista-modal-form" onSubmit={cadastrarMotorista}>
-              <label className="motorista-form-field motorista-form-full"><span>Nome completo</span><input autoFocus name="nome" value={formulario.nome} onChange={atualizarFormulario} placeholder="Digite o nome do motorista" autoComplete="name" required /></label>
+              <label className="motorista-form-field motorista-form-full"><span>Nome completo</span><input name="nome" value={formulario.nome} onChange={atualizarFormulario} placeholder="Digite o nome do motorista" autoComplete="name" required /></label>
               <label className="motorista-form-field"><span>CPF</span><input name="cpf" value={formulario.cpf} onChange={atualizarFormulario} placeholder="000.000.000-00" inputMode="numeric" maxLength={14} autoComplete="off" required /></label>
               <label className="motorista-form-field"><span>Telefone</span><input name="telefone" value={formulario.telefone} onChange={atualizarFormulario} placeholder="(00) 00000-0000" type="tel" inputMode="tel" maxLength={16} autoComplete="tel" required /></label>
               <label className="motorista-form-field motorista-form-full"><span>E-mail</span><input name="email" value={formulario.email ?? ""} onChange={atualizarFormulario} placeholder="motorista@exemplo.com" type="email" autoComplete="email" required /></label>
+              <label className="motorista-form-field motorista-form-full"><span>Senha de acesso</span><input name="senha" value={formulario.senha} onChange={atualizarFormulario} placeholder="Mínimo de 6 caracteres" type="password" autoComplete="new-password" minLength={6} required /></label>
               <label className="motorista-form-field motorista-form-full"><span>CNH</span><input name="cnh" value={formulario.cnh} onChange={atualizarFormulario} placeholder="N&uacute;mero da habilita&ccedil;&atilde;o" inputMode="numeric" maxLength={11} required /></label>
-              <label className="motorista-form-field motorista-form-full">
+              <div className="motorista-form-field motorista-form-full">
                 <span>Categoria da CNH</span>
-                <span className="motorista-select-wrap"><select name="categoria" value={formulario.categoria} onChange={atualizarFormulario} required><option value="" disabled>Selecione a categoria</option>{categoriasCnh.map((categoria) => <option key={categoria} value={categoria}>{categoria}</option>)}</select><ChevronDown size={18} aria-hidden="true" /></span>
-              </label>
+                <span className="motorista-cnh-categories">{categoriasCnh.map((categoria) => <label key={categoria}><input type="checkbox" checked={formulario.categoria.includes(categoria)} onChange={() => alternarCategoria(categoria)} />{categoria}</label>)}</span>
+              </div>
               <label className="motorista-form-field motorista-form-full"><span>Status</span><select name="status" value={formulario.status} onChange={atualizarFormulario}><option value="Ativo">Ativo</option><option value="Inativo">Inativo</option></select></label>
               {erroCadastro && <p className="motorista-form-error motorista-form-full" role="alert">{erroCadastro}</p>}
               <div className="motorista-modal-actions motorista-form-full"><button className="motorista-cancel-button" type="button" onClick={fecharCadastro}>Cancelar</button><button className="motorista-submit-button" type="submit">Cadastrar motorista</button></div>
@@ -263,15 +274,16 @@ export default function Motoristas() {
                 <label className="motorista-form-field"><span>CPF</span><input name="cpf" value={formulario.cpf} onChange={atualizarFormulario} inputMode="numeric" maxLength={14} /></label>
                 <label className="motorista-form-field"><span>Telefone</span><input name="telefone" value={formulario.telefone} onChange={atualizarFormulario} type="tel" inputMode="tel" maxLength={16} /></label>
                 <label className="motorista-form-field"><span>E-mail</span><input name="email" value={formulario.email ?? ""} onChange={atualizarFormulario} placeholder="motorista@exemplo.com" type="email" autoComplete="email" /></label>
+                <label className="motorista-form-field"><span>Nova senha (opcional)</span><input name="senha" value={formulario.senha} onChange={atualizarFormulario} placeholder="Deixe em branco para manter" type="password" autoComplete="new-password" minLength={6} /></label>
                 <label className="motorista-form-field"><span>CNH</span><input name="cnh" value={formulario.cnh} onChange={atualizarFormulario} inputMode="numeric" maxLength={11} /></label>
-                <label className="motorista-form-field"><span>Categoria da CNH</span><select name="categoria" value={formulario.categoria} onChange={atualizarFormulario}><option value="">N&atilde;o informado</option>{categoriasCnh.map((categoria) => <option key={categoria}>{categoria}</option>)}</select></label>
+                <div className="motorista-form-field"><span>Categoria da CNH</span><span className="motorista-cnh-categories">{categoriasCnh.map((categoria) => <label key={categoria}><input type="checkbox" checked={formulario.categoria.includes(categoria)} onChange={() => alternarCategoria(categoria)} />{categoria}</label>)}</span></div>
                 <label className="motorista-form-field"><span>Cidade-base</span><input name="cidade" value={formulario.cidade} onChange={atualizarFormulario} /></label>
                 <label className="motorista-form-field"><span>Ve&iacute;culo</span><input name="veiculo" value={formulario.veiculo} onChange={atualizarFormulario} /></label>
                 <label className="motorista-form-field"><span>Entregas hoje</span><input name="entregas" value={formulario.entregas} onChange={atualizarFormulario} type="number" min="0" step="1" /></label>
-                <label className="motorista-form-field"><span>Situa&ccedil;&atilde;o cadastral</span><select name="status" value={formulario.status} onChange={atualizarFormulario}><option value="Ativo">Ativo</option><option value="Inativo">Inativo</option></select></label>
-                <label className="motorista-form-field motorista-form-full"><span>Status operacional</span><select name="statusOperacional" value={formulario.statusOperacional} onChange={atualizarFormulario}><option value="Em rota">Em rota</option><option value="Dispon\u00edvel">Dispon&iacute;vel</option><option value="Inativo">Inativo</option></select></label>
+                <label className="motorista-form-field"><span>Situa&ccedil;&atilde;o cadastral</span><select name="status" value={formulario.status} onChange={atualizarFormulario}><option value="Ativo">Ativo</option><option value="Inativo" disabled={motoristaEmRota}>Inativo</option></select></label>
+                <label className="motorista-form-field motorista-form-full"><span>Status operacional</span><select name="statusOperacional" value={formulario.statusOperacional} onChange={atualizarFormulario}><option value="Em rota">Em rota</option><option value="Dispon\u00edvel">Dispon&iacute;vel</option><option value="Inativo" disabled={motoristaEmRota}>Inativo</option></select></label>
                 {erroCadastro && <p className="motorista-form-error motorista-form-full" role="alert">{erroCadastro}</p>}
-                <div className="motorista-modal-actions motorista-form-full"><button className="motorista-cancel-button" type="button" onClick={() => { carregarFormulario(motoristaSelecionado); setModoEdicao(false); setErroCadastro(""); }}>Cancelar</button><button className="motorista-submit-button" type="submit">Salvar altera&ccedil;&otilde;es</button></div>
+                <div className="motorista-modal-actions motorista-form-full"><button className="motorista-cancel-button" type="button" onClick={() => { carregarFormulario(motoristaSelecionado); setModoEdicao(false); setErroCadastro(""); }}>Cancelar</button><button className="motorista-submit-button" type="submit">Salvar altera&ccedil;&otilde;es e sair</button></div>
               </form>
             ) : (
               <>
@@ -294,10 +306,11 @@ export default function Motoristas() {
                 ) : (
                   <div className="motorista-detail-actions">
                     <button className="motorista-detail-edit" type="button" onClick={() => { carregarFormulario(motoristaSelecionado); setModoEdicao(true); }}><Pencil size={16} />Editar</button>
-                    <button className="motorista-detail-toggle" type="button" onClick={alterarSituacao}><UserRoundX size={16} />{motoristaSelecionado.status === "Inativo" ? "Ativar motorista" : "Tornar inativo"}</button>
+                    <button className="motorista-detail-toggle" type="button" onClick={alterarSituacao} disabled={motoristaEmRota} title={motoristaEmRota ? "Motorista em rota não pode ser inativado" : undefined}><UserRoundX size={16} />{motoristaSelecionado.status === "Inativo" ? "Ativar motorista" : "Tornar inativo"}</button>
                     <button className="motorista-detail-delete" type="button" onClick={() => setConfirmandoExclusao(true)}><Trash2 size={16} />Excluir</button>
                   </div>
                 )}
+                {motoristaEmRota && !confirmandoExclusao && <p className="motorista-route-warning">Motorista em rota não pode ser inativado.</p>}
               </>
             )}
           </section>
