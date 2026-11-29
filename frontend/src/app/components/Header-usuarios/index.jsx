@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Home,
   Package,
@@ -23,6 +24,11 @@ const navigation = [
 
 export default function Header() {
   const pathname = usePathname();
+  const [nomeCliente, setNomeCliente] = useState("");
+
+  useEffect(() => {
+    setNomeCliente(window.localStorage.getItem("logitrack:clienteNome") || "");
+  }, []);
 
   return (
     <header className="header-users">
@@ -61,7 +67,7 @@ export default function Header() {
           <UserRound size={17} />
         </div>
 
-        <span>Olá, Cliente!</span>
+        <span>Olá, {nomeCliente || "Cliente"}!</span>
 
         <Link className="user-logout" href="/login">
           <LogOut size={16} />

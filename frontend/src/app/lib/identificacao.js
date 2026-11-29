@@ -13,6 +13,7 @@ const cancelamentosNotificadosEmMemoria = new Set();
 export function salvarSessaoCliente(cliente, token) {
   window.localStorage.setItem(CONFIG.cliente.chave, String(cliente.id));
   window.localStorage.setItem("logitrack:clienteToken", token);
+  window.localStorage.setItem("logitrack:clienteNome", cliente.nome || "");
 }
 
 export function salvarSessaoAdmin(usuario, token) {
@@ -53,6 +54,7 @@ export function registrarCancelamentoNotificado(motoristaId, codigo) {
 export function limparSessaoCliente() {
   window.localStorage.removeItem(CONFIG.cliente.chave);
   window.localStorage.removeItem("logitrack:clienteToken");
+  window.localStorage.removeItem("logitrack:clienteNome");
 }
 
 // GET/PATCH na API devolvendo JSON; lança Error com a mensagem do servidor quando falha
