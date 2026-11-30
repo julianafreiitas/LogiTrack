@@ -22,7 +22,7 @@ export default function Login() {
         <div className="centro">
           <img className="login-brand" src="/imagens/logotipo.png" alt="" />
         </div>
-        <h1>Bem-vindo!</h1>
+        <h1>Logi<span>Track</span></h1>
         <p className="login-subtitle">Faça login para continuar.</p>
 
         <form onSubmit={entrar}>
