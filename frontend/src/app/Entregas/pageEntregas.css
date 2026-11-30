@@ -1,4 +1,30 @@
+.deliveries-page {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.deliveries-page > .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  min-height: 0;
+  flex-shrink: 0;
+}
+
+.deliveries-page > .dash {
+  display: flex;
+  min-height: 0;
+  height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .delivery-content {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
@@ -144,7 +170,11 @@
 }
 
 .delivery-table-wrap {
-  overflow-x: auto;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   border: 1px solid #18344a;
   border-radius: 7px;
   background: #0d2236;
@@ -152,12 +182,33 @@
 
 .delivery-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
-  white-space: nowrap;
+  white-space: normal;
+}
+
+.delivery-table th,
+.delivery-table td {
+  overflow-wrap: anywhere;
+}
+
+.delivery-table th:nth-child(1) { width: 11%; }
+.delivery-table th:nth-child(2) { width: 14%; }
+.delivery-table th:nth-child(3) { width: 19%; }
+.delivery-table th:nth-child(4) { width: 19%; }
+.delivery-table th:nth-child(5) { width: 14%; }
+.delivery-table th:nth-child(6) { width: 12%; }
+.delivery-table th:nth-child(7) { width: 11%; }
+
+.deliveries-page .delivery-table {
+  min-width: 0;
 }
 
 .delivery-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   height: 27px;
   border-bottom: 1px solid #18344a;
   background: #10283d;
@@ -300,6 +351,22 @@
 }
 
 @media (max-width: 700px) {
+  .deliveries-page {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .deliveries-page > .sidebar {
+    position: relative;
+    height: auto;
+    min-height: 0;
+  }
+
+  .deliveries-page > .dash {
+    height: 0;
+    flex: 1;
+  }
+
   .delivery-content {
     padding-top: 17px;
   }
@@ -308,8 +375,10 @@
     font-size: 20px;
   }
 
-  .delivery-table {
-    min-width: 580px;
+  .delivery-table th,
+  .delivery-table td {
+    padding-right: 6px;
+    padding-left: 6px;
   }
 }
 

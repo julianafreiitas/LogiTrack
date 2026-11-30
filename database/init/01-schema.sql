@@ -1,5 +1,4 @@
 SET NAMES utf8mb4;
-USE app_db;
 
 CREATE TABLE IF NOT EXISTS usuarios (
     id_usuarios INT AUTO_INCREMENT PRIMARY KEY,
@@ -10,6 +9,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     imagem VARCHAR(100) DEFAULT NULL,
     tipo ENUM('admin', 'operador') DEFAULT 'operador',
     status ENUM('ativo', 'inativo') DEFAULT 'ativo',
+    ultimo_acesso TIMESTAMP NULL DEFAULT NULL,
     criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
@@ -20,6 +20,14 @@ CREATE TABLE IF NOT EXISTS cadastro (
     email VARCHAR(100) NOT NULL UNIQUE,
     senha VARCHAR(255) NOT NULL,
     telefone VARCHAR(40) NOT NULL,
+    cpf VARCHAR(20) DEFAULT NULL,
+    nascimento DATE DEFAULT NULL,
+    cep VARCHAR(12) DEFAULT NULL,
+    rua VARCHAR(150) DEFAULT NULL,
+    numero VARCHAR(20) DEFAULT NULL,
+    bairro VARCHAR(100) DEFAULT NULL,
+    cidade VARCHAR(100) DEFAULT NULL,
+    estado VARCHAR(50) DEFAULT NULL,
     criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -31,8 +39,9 @@ CREATE TABLE IF NOT EXISTS motoristas (
     cpf VARCHAR(14) DEFAULT NULL UNIQUE,
     telefone VARCHAR(40) DEFAULT NULL,
     email VARCHAR(150) DEFAULT NULL,
+    senha VARCHAR(255) DEFAULT NULL,
     cnh VARCHAR(11) DEFAULT NULL,
-    categoria_cnh VARCHAR(2) DEFAULT NULL,
+    categoria_cnh VARCHAR(40) DEFAULT NULL,
     cidade_base VARCHAR(60) NOT NULL,
     veiculo VARCHAR(100) NOT NULL,
     entregas_hoje INT NOT NULL DEFAULT 0,
@@ -71,10 +80,21 @@ CREATE TABLE IF NOT EXISTS entregas (
     id_cliente INT NOT NULL,
     nome_cliente VARCHAR(100) DEFAULT NULL,
     id_motorista INT DEFAULT NULL,
+    endereco_coleta VARCHAR(255) DEFAULT NULL,
     endereco_destino VARCHAR(255) NOT NULL,
+    data_coleta DATE DEFAULT NULL,
+    tipo_servico VARCHAR(30) DEFAULT NULL,
+    tamanho_pacote VARCHAR(20) DEFAULT NULL,
+    peso_kg DECIMAL(8,2) DEFAULT NULL,
+    urgencia VARCHAR(20) DEFAULT NULL,
+    observacoes TEXT DEFAULT NULL,
+    valor_frete DECIMAL(10,2) DEFAULT NULL,
+    distancia_km DECIMAL(8,1) DEFAULT NULL,
+    forma_pagamento VARCHAR(20) DEFAULT NULL,
+    pago_em DATETIME DEFAULT NULL,
     coordenadas_destino POINT NOT NULL,
     previsao DATETIME NOT NULL,
-    status ENUM('Pendente', 'A Caminho', 'Entregue', 'Cancelado') NOT NULL DEFAULT 'Pendente',
+    status ENUM('Pendente', 'Em Rota', 'Saiu para Entrega', 'A Caminho', 'Entregue', 'Cancelado') NOT NULL DEFAULT 'Pendente',
     checked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (id_cliente) REFERENCES cadastro(id),

@@ -1,76 +1,91 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarDays, Check, IdCard, Mail, MapPin, Phone, Save, ShieldCheck, Truck, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { IdCard, Mail, MapPin, Pencil, Phone, Save, ShieldCheck, Truck, UserRound, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Aside from "../components/aside";
 import DeliveryBanner from "../components/DeliveryBanner";
+import { chamarApi, useMotoristaSession } from "../lib/identificacao";
 import "../Dash/pageDash.css";
 import "./perfil.css";
 
-const DADOS_INICIAIS = {
-  nome: "Jo\u00e3o Silva",
-  email: "joao.silva@logitrack.com",
-  telefone: "(11) 98765-4321",
-  cpf: "000.000.000-00",
-  nascimento: "1990-05-18",
-  endereco: "Rua das Flores, 123",
-  contatoEmergencia: "(11) 90000-0000",
-  matricula: "MOT-00428",
-  cidade: "S\u00e3o Caetano do Sul, SP",
-  veiculo: "Van 03 - Fiat Ducato",
-  cnh: "00000000000",
-  categoriaCnh: "AB",
-  validadeCnh: "2028-11-20",
-};
-
 const CAMPOS_PESSOAIS = [
-  { id: "nome", label: "Nome completo", icon: UserRound, autoComplete: "name" },
-  { id: "email", label: "E-mail", icon: Mail, type: "email", autoComplete: "email" },
-  { id: "telefone", label: "Telefone", icon: Phone, type: "tel", autoComplete: "tel" },
-  { id: "cpf", label: "CPF", icon: IdCard, autoComplete: "off" },
-  { id: "nascimento", label: "Data de nascimento", icon: CalendarDays, type: "date", autoComplete: "bday" },
-  { id: "endereco", label: "Endereço", icon: MapPin, autoComplete: "street-address" },
-  { id: "contatoEmergencia", label: "Contato de emergência", icon: Phone, type: "tel", autoComplete: "off" },
+  { id: "nome", label: "Nome completo", icon: UserRound },
+  { id: "email", label: "E-mail", icon: Mail },
+  { id: "telefone", label: "Telefone", icon: Phone },
+  { id: "cpf", label: "CPF", icon: IdCard },
 ];
 
 const CAMPOS_PROFISSIONAIS = [
-  { id: "matricula", label: "Matrícula", icon: IdCard, autoComplete: "off" },
-  { id: "cidade", label: "Cidade base", icon: MapPin, autoComplete: "address-level2" },
+  { id: "matricula", label: "Matrícula", icon: IdCard },
+  { id: "cidade", label: "Cidade base", icon: MapPin },
   { id: "veiculo", label: "Veículo", icon: Truck },
-  { id: "cnh", label: "CNH", icon: ShieldCheck, autoComplete: "off" },
-  { id: "categoriaCnh", label: "Categoria da CNH", icon: ShieldCheck, autoComplete: "off" },
-  { id: "validadeCnh", label: "Validade da CNH", icon: CalendarDays, type: "date", autoComplete: "off" },
+  { id: "cnh", label: "CNH", icon: ShieldCheck },
+  { id: "categoria", label: "Categoria da CNH", icon: ShieldCheck },
 ];
 
 export default function Perfil() {
-  const [dados, setDados] = useState(DADOS_INICIAIS);
-  const [salvo, setSalvo] = useState(false);
+  const router = useRouter();
+  const sessao = useMotoristaSession();
+  const [dados, setDados] = useState(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
+  const [modoEdicao, setModoEdicao] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    if (sessao.pronto && !sessao.id) router.replace("/login");
+  }, [sessao.pronto, sessao.id, router]);
+
+  useEffect(() => {
+    if (!sessao.id) return;
+    let cancelado = false;
+    chamarApi("/portal/motorista/perfil")
+      .then((perfil) => { if (!cancelado) setDados({ ...perfil, matricula: `MOT-${String(perfil.id).padStart(5, "0")}` }); })
+      .catch((falha) => { if (!cancelado) setErro(falha.message); })
+      .finally(() => { if (!cancelado) setCarregando(false); });
+    return () => { cancelado = true; };
+  }, [sessao.id]);
+
+  const iniciais = (dados?.nome || sessao.atual?.nome || "")
+    .trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]?.toUpperCase()).join("");
 
   function atualizarCampo(event) {
     const { name, value } = event.target;
-    setDados((atuais) => ({ ...atuais, [name]: value }));
-    setSalvo(false);
+    setDados((atual) => ({ ...atual, [name]: value }));
+    setErro("");
   }
 
-  function salvar(event) {
+  async function salvar(event) {
     event.preventDefault();
-    setSalvo(true);
+    setSalvando(true);
+    setErro("");
+    try {
+      const perfil = await chamarApi("/portal/motorista/perfil", {
+        method: "PUT",
+        body: JSON.stringify(dados),
+      });
+      setDados({ ...perfil, matricula: `MOT-${String(perfil.id).padStart(5, "0")}` });
+      setModoEdicao(false);
+    } catch (falha) {
+      setErro(falha.message);
+    } finally {
+      setSalvando(false);
+    }
   }
 
   function descartar() {
-    setDados(DADOS_INICIAIS);
-    setSalvo(false);
+    setCarregando(true);
+    setErro("");
+    setModoEdicao(false);
+    chamarApi("/portal/motorista/perfil")
+      .then((perfil) => setDados({ ...perfil, matricula: `MOT-${String(perfil.id).padStart(5, "0")}` }))
+      .catch((falha) => setErro(falha.message))
+      .finally(() => setCarregando(false));
   }
 
-  const iniciais = dados.nome
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((parte) => parte[0]?.toUpperCase())
-    .join("");
-
   function renderCampos(campos) {
-    return campos.map(({ id, label, icon: Icon, type = "text", autoComplete }) => (
+    return campos.map(({ id, label, icon: Icon }) => (
       <label className="profile-field" key={id} htmlFor={`profile-${id}`}>
         <span>{label}</span>
         <div className="profile-input-wrap">
@@ -78,10 +93,12 @@ export default function Perfil() {
           <input
             id={`profile-${id}`}
             name={id}
-            type={type}
-            autoComplete={autoComplete}
-            value={dados[id]}
+            type={id === "email" ? "email" : id === "telefone" ? "tel" : "text"}
+            value={id === "categoria" ? String(dados?.[id] ?? "").split(",").map((item) => item.trim()).join(", ") : (dados?.[id] ?? "")}
+            placeholder="Não informado"
+            readOnly={!modoEdicao || id === "matricula" || id === "categoria"}
             onChange={atualizarCampo}
+            required={modoEdicao && ["nome", "email", "telefone", "cidade", "veiculo"].includes(id)}
           />
         </div>
       </label>
@@ -94,57 +111,55 @@ export default function Perfil() {
       <main className="profile-page">
         <header className="profile-topbar">
           <div className="profile-breadcrumb">ÁREA DO MOTORISTA <span>/</span> PERFIL</div>
-          <div className="profile-top-user"><span>{iniciais || "JD"}</span><strong>{dados.nome}</strong></div>
+          <div className="profile-top-user"><span>{iniciais || "--"}</span><strong>{dados?.nome || sessao.atual?.nome || "Motorista"}</strong></div>
         </header>
 
-        <DeliveryBanner
-          title="Meu Perfil"
-          subtitle="Gerencie suas informações pessoais e profissionais."
-          icon={UserRound}
-        />
+        <DeliveryBanner title="Meu Perfil" subtitle="Consulte suas informações pessoais e profissionais." icon={UserRound} />
+        {erro && <p className="aviso-erro" role="alert">{erro}</p>}
 
-        <section className="profile-content" aria-label="Configurações do perfil">
+        <section className="profile-content" aria-label="Perfil do motorista">
           <article className="profile-summary-card">
-            <div className="profile-large-avatar">{iniciais || "JD"}</div>
-            <span className="profile-online"><i /> Motorista ativo</span>
-            <h2>{dados.nome || "Seu nome"}</h2>
+            <div className="profile-large-avatar">{iniciais || "--"}</div>
+            <span className="profile-online"><i /> {dados?.situacao === "Ativo" ? "Motorista ativo" : "Perfil do motorista"}</span>
+            <h2>{dados?.nome || (carregando ? "Carregando..." : "Motorista")}</h2>
             <p className="profile-role">Motorista LogiTrack</p>
             <div className="profile-summary-divider" />
-            <div className="profile-summary-row"><Mail size={17} /><span>{dados.email || "Adicione seu e-mail"}</span></div>
-            <div className="profile-summary-row"><Phone size={17} /><span>{dados.telefone || "Adicione seu telefone"}</span></div>
-            <div className="profile-summary-row"><MapPin size={17} /><span>{dados.cidade || "Adicione sua cidade base"}</span></div>
-            <div className="profile-summary-row"><Truck size={17} /><span>{dados.veiculo || "Adicione seu veículo"}</span></div>
-            <div className="profile-summary-row"><IdCard size={17} /><span>Matrícula: {dados.matricula || "Não informada"}</span></div>
+            <div className="profile-summary-row"><Mail size={17} /><span>{dados?.email || "E-mail não informado"}</span></div>
+            <div className="profile-summary-row"><Phone size={17} /><span>{dados?.telefone || "Telefone não informado"}</span></div>
+            <div className="profile-summary-row"><MapPin size={17} /><span>{dados?.cidade || "Cidade base não informada"}</span></div>
+            <div className="profile-summary-row"><Truck size={17} /><span>{dados?.veiculo || "Veículo não informado"}</span></div>
+            <div className="profile-summary-row"><IdCard size={17} /><span>Matrícula: {dados?.matricula || "—"}</span></div>
           </article>
 
-          <form className="profile-form-card" onSubmit={salvar}>
+          <div className="profile-form-card">
             <div className="profile-form-heading">
               <div>
                 <p className="profile-section-kicker">MINHA CONTA</p>
                 <h2>Informações do perfil</h2>
-                <p>Atualize seus dados de contato e trabalho.</p>
+                <p>{carregando ? "Carregando seus dados..." : "Dados registrados no cadastro de motoristas."}</p>
               </div>
-              {salvo && <span className="profile-saved-message" role="status"><Check size={16} /> Alterações salvas</span>}
-            </div>
-
-            <div className="profile-fields-section">
-              <h3>Dados pessoais</h3>
-              <div className="profile-fields-grid">{renderCampos(CAMPOS_PESSOAIS)}</div>
-            </div>
-
-            <div className="profile-fields-section professional">
-              <h3>Informações profissionais</h3>
-              <div className="profile-fields-grid">{renderCampos(CAMPOS_PROFISSIONAIS)}</div>
-            </div>
-
-            <div className="profile-form-footer">
-              <p>Suas informações aparecem apenas no seu perfil.</p>
-              <div>
-                <button className="profile-cancel-button" type="button" onClick={descartar}>Descartar</button>
-                <button className="profile-save-button" type="submit"><Save size={17} /> Salvar alterações</button>
+              <div className="profile-heading-actions">
+                {!carregando && dados && !modoEdicao && <button className="profile-save-button" type="button" onClick={() => setModoEdicao(true)}><Pencil size={16} /> Editar</button>}
               </div>
             </div>
-          </form>
+            <form onSubmit={salvar}>
+              <div className="profile-fields-section">
+                <h3>Dados pessoais</h3>
+                <div className="profile-fields-grid">{renderCampos(CAMPOS_PESSOAIS)}</div>
+              </div>
+              <div className="profile-fields-section professional">
+                <h3>Informações profissionais</h3>
+                <div className="profile-fields-grid">{renderCampos(CAMPOS_PROFISSIONAIS)}</div>
+              </div>
+              <div className="profile-form-footer">
+                <p>{modoEdicao ? "A matrícula é gerenciada pelo sistema." : "Você pode editar e salvar seus dados neste perfil."}</p>
+                {modoEdicao && <div>
+                  <button className="profile-cancel-button" type="button" onClick={descartar} disabled={salvando}><X size={16} /> Cancelar</button>
+                  <button className="profile-save-button" type="submit" disabled={salvando}>{salvando ? "Salvando..." : <><Save size={16} /> Salvar alterações</>}</button>
+                </div>}
+              </div>
+            </form>
+          </div>
         </section>
       </main>
     </div>

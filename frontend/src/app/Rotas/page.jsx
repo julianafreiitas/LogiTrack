@@ -7,6 +7,7 @@ import Header from "../components/header";
 import DeliveryForm from "../components/DeliveryForm";
 import { API_URL } from "../lib/api";
 import "../Dash/pageDash.css";
+import "./pageRotas.css";
 
 const DeliveryMap = dynamic(() => import("../components/DeliveryMap"), {
   ssr: false,
@@ -77,12 +78,13 @@ export default function Rotas() {
   );
 
   return (
-    <div className="dash-container">
+    <div className="dash-container rotas-page">
       <Aside />
       <main className="dash">
-        <Header />
+        <Header showSearch={false} />
 
         <section
+          className="rotas-page-content"
           aria-label="Rotas de entrega"
           style={{ maxWidth: "1280px", width: "100%", margin: "0 auto", padding: "24px 0 40px" }}
         >
@@ -166,7 +168,7 @@ export default function Rotas() {
                 Origem no centro de São Paulo até o destino da entrega
               </p>
 
-              <div style={{ height: "560px", width: "100%" }}>
+              <div className="rotas-map-container" style={{ width: "100%" }}>
                 {rotaSelecionada && origem && destino ? (
                   <DeliveryMap
                     origin={origem}

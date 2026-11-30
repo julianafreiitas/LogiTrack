@@ -1,5 +1,6 @@
 import pool from "../config/database.js";
 import { pontoDaCidade } from "../utils/cidades.js";
+import { hashPassword } from "../utils/password.js";
 
 const CATEGORIAS = ["A", "B", "C", "D", "E", "AB", "AC", "AD", "AE"];
 
@@ -24,7 +25,7 @@ function paraTela(linha) {
     telefone: linha.telefone ?? "",
     email: linha.email ?? "",
     cnh: linha.cnh ?? "",
-    categoria: linha.categoria ?? "",
+    categoria: linha.categoria ? linha.categoria.split(",").map((item) => item.trim()).join(", ") : "",
   };
 }
 
@@ -44,11 +45,17 @@ function lerCorpo(corpo, { criando }) {
   const cnh = String(corpo.cnh ?? "").replace(/\D/g, "");
   if (cnh.length > 11) return { erro: "A CNH deve ter no máximo 11 dígitos." };
 
-  const categoria = String(corpo.categoria ?? "");
-  if (categoria && !CATEGORIAS.includes(categoria)) return { erro: "Categoria da CNH inválida." };
+  const categorias = [...new Set((Array.isArray(corpo.categoria) ? corpo.categoria : String(corpo.categoria ?? "").split(",")).map((item) => String(item).trim().toUpperCase()).filter(Boolean))];
+  const categoria = categorias.join(",");
+  if (criando && !categorias.length) return { erro: "Selecione pelo menos uma categoria da CNH." };
+  if (categorias.some((item) => !CATEGORIAS.includes(item))) return { erro: "Categoria da CNH inválida." };
 
   const email = String(corpo.email ?? "").trim();
+  if (criando && !email) return { erro: "Informe o e-mail de acesso do motorista." };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: "Informe um e-mail válido." };
+  const senha = String(corpo.senha ?? "");
+  if (criando && senha.length < 6) return { erro: "A senha deve ter no mínimo 6 caracteres." };
+  if (!criando && senha && senha.length < 6) return { erro: "A senha deve ter no mínimo 6 caracteres." };
 
   const entregas = Number(corpo.entregas ?? 0);
   if (!Number.isInteger(entregas) || entregas < 0) return { erro: "Entregas hoje deve ser um número inteiro." };
@@ -60,6 +67,7 @@ function lerCorpo(corpo, { criando }) {
   return {
     valores: {
       nome,
+      senha,
       cpf: digitosCpf ? formatarCpf(digitosCpf) : null,
       telefone: String(corpo.telefone ?? "").trim() || null,
       email: email || null,
@@ -99,14 +107,16 @@ export async function criarMotorista(request, response) {
   const { erro, valores } = lerCorpo(request.body ?? {}, { criando: true });
   if (erro) return response.status(400).json({ erro });
   if (await cpfJaExiste(valores.cpf)) return response.status(409).json({ erro: MENSAGEM_CPF });
+  const [emailsExistentes] = await pool.query("SELECT id_motoristas FROM motoristas WHERE email = ?", [valores.email]);
+  if (emailsExistentes.length) return response.status(409).json({ erro: "Este e-mail já está cadastrado." });
 
   try {
     const [resultado] = await pool.query(
       `INSERT INTO motoristas
-         (nome, cpf, telefone, email, cnh, categoria_cnh, cidade_base, veiculo, entregas_hoje, situacao, status, localizacao_atual)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_GeomFromText(?))`,
+         (nome, cpf, telefone, email, senha, cnh, categoria_cnh, cidade_base, veiculo, entregas_hoje, situacao, status, localizacao_atual)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_GeomFromText(?))`,
       [
-        valores.nome, valores.cpf, valores.telefone, valores.email, valores.cnh, valores.categoria,
+        valores.nome, valores.cpf, valores.telefone, valores.email, await hashPassword(valores.senha), valores.cnh, valores.categoria,
         valores.cidade, valores.veiculo, valores.entregas, valores.situacao, valores.status,
         pontoDaCidade(valores.cidade),
       ],
@@ -126,6 +136,20 @@ export async function atualizarMotorista(request, response) {
   const { erro, valores } = lerCorpo(request.body ?? {}, { criando: false });
   if (erro) return response.status(400).json({ erro });
   if (await cpfJaExiste(valores.cpf, id)) return response.status(409).json({ erro: MENSAGEM_CPF });
+  const [emailsExistentes] = await pool.query("SELECT id_motoristas FROM motoristas WHERE email = ? AND id_motoristas <> ?", [valores.email, id]);
+  if (emailsExistentes.length) return response.status(409).json({ erro: "Este e-mail já está cadastrado." });
+
+  if (valores.situacao === "Inativo" || valores.status === "Indisponível") {
+    const [[{ entregasEmRota }]] = await pool.query(
+      `SELECT COUNT(*) AS entregasEmRota FROM entregas
+       WHERE id_motorista = ? AND status IN ('Em Rota', 'Saiu para Entrega', 'A Caminho')`,
+      [id],
+    );
+
+    if (atual.status === "Em rota" || Number(entregasEmRota) > 0) {
+      return response.status(409).json({ erro: "Não é possível inativar um motorista que está em rota." });
+    }
+  }
 
   // Se a cidade-base mudou, a posição inicial acompanha
   const mudouCidade = valores.cidade !== atual.cidade;
@@ -133,12 +157,12 @@ export async function atualizarMotorista(request, response) {
   try {
     await pool.query(
       `UPDATE motoristas SET
-         nome = ?, cpf = ?, telefone = ?, email = ?, cnh = ?, categoria_cnh = ?, cidade_base = ?,
+         nome = ?, cpf = ?, telefone = ?, email = ?, ${valores.senha ? "senha = ?," : ""} cnh = ?, categoria_cnh = ?, cidade_base = ?,
          veiculo = ?, entregas_hoje = ?, situacao = ?, status = ?
          ${mudouCidade ? ", localizacao_atual = ST_GeomFromText(?)" : ""}
        WHERE id_motoristas = ?`,
       [
-        valores.nome, valores.cpf, valores.telefone, valores.email, valores.cnh, valores.categoria,
+        valores.nome, valores.cpf, valores.telefone, valores.email, ...(valores.senha ? [await hashPassword(valores.senha)] : []), valores.cnh, valores.categoria,
         valores.cidade, valores.veiculo, valores.entregas, valores.situacao, valores.status,
         ...(mudouCidade ? [pontoDaCidade(valores.cidade)] : []),
         id,

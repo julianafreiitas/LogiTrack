@@ -127,7 +127,7 @@ export default function Dash() {
     <div className="dash-container">
       <Aside />
       <main className="dash">
-        <Header/>
+        <Header showSearch={false} />
 
         <section className="dashboard-content" aria-label="Visão geral das operações">
           <div className="dashboard-heading">

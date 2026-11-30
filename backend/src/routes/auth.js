@@ -5,8 +5,24 @@ import jwt from "jsonwebtoken";
 
 import pool from "../config/database.js";
 import { autenticar } from "../middlewares/authMiddleware.js";
+import { verifyPassword } from "../utils/password.js";
+import { obterSegredoJwt } from "../config/jwtSecret.js";
 
 const router = Router();
+
+router.post("/motorista/login", async (req, res, next) => {
+  try {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const senha = String(req.body?.senha ?? "");
+    if (!email || !senha) return res.status(400).json({ erro: "Informe e-mail e senha." });
+    const [[motorista]] = await pool.query("SELECT id_motoristas AS id, nome, email, senha, situacao FROM motoristas WHERE email = ?", [email]);
+    if (!motorista || motorista.situacao !== "Ativo" || !motorista.senha || !(await verifyPassword(senha, motorista.senha))) {
+      return res.status(401).json({ erro: "E-mail ou senha inválidos." });
+    }
+    const token = jwt.sign({ id: motorista.id, tipo: "motorista" }, obterSegredoJwt(), { expiresIn: "12h" });
+    res.json({ token, motorista: { id: motorista.id, nome: motorista.nome, email: motorista.email } });
+  } catch (err) { next(err); }
+});
 
 // CADASTRAR
 router.post("/cadastro", async (req, res, next) => {
@@ -53,13 +69,19 @@ router.post("/login", async (req, res, next) => {
     const usuario = rows[0];
 
     // Mesma mensagem para e-mail inexistente ou senha errada
-    if (!usuario || !(await bcrypt.compare(senha, usuario.senha))) {
+    const senhaValida = usuario
+      ? (usuario.senha.startsWith("scrypt$")
+        ? await verifyPassword(senha, usuario.senha)
+        : await bcrypt.compare(senha, usuario.senha))
+      : false;
+
+    if (!senhaValida) {
       return res.status(401).json({ erro: "E-mail ou senha inválidos." });
     }
 
     const token = jwt.sign(
       { id: usuario.id_usuarios, email: usuario.email, tipo: usuario.tipo },
-      process.env.JWT_SECRET,
+      obterSegredoJwt(),
       { expiresIn: "2h" },
     );
 

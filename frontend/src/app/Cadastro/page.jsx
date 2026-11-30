@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Eye,
   EyeOff,
@@ -9,7 +10,9 @@ import {
   Mail,
   User,
   Phone,
+  IdCard,
 } from "lucide-react";
+import { chamarApi, limparSessaoCliente } from "../lib/identificacao";
 import "./pageCadastro.css";
 
 function mascaraTelefone(v) {
@@ -20,11 +23,21 @@ function mascaraTelefone(v) {
   return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
 }
 
+function mascaraCpf(valor) {
+  const n = valor.replace(/\D/g, "").slice(0, 11);
+  if (n.length <= 3) return n;
+  if (n.length <= 6) return `${n.slice(0, 3)}.${n.slice(3)}`;
+  if (n.length <= 9) return `${n.slice(0, 3)}.${n.slice(3, 6)}.${n.slice(6)}`;
+  return `${n.slice(0, 3)}.${n.slice(3, 6)}.${n.slice(6, 9)}-${n.slice(9)}`;
+}
+
 export default function Cadastro() {
+  const router = useRouter();
   const [form, setForm] = useState({
     nome: "",
     email: "",
     telefone: "",
+    cpf: "",
     senha: "",
     confirmar: "",
   });
@@ -32,12 +45,13 @@ export default function Cadastro() {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mostrarConfirmar, setMostrarConfirmar] = useState(false);
   const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
 
   function atualizar(campo, valor) {
     setForm((f) => ({ ...f, [campo]: valor }));
   }
 
-  function cadastrar(e) {
+  async function cadastrar(e) {
     e.preventDefault();
     setErro("");
 
@@ -45,27 +59,40 @@ export default function Cadastro() {
       setErro("A senha precisa ter pelo menos 6 caracteres.");
       return;
     }
-
+    if (form.cpf.replace(/\D/g, "").length !== 11) {
+      setErro("Informe um CPF com 11 dígitos.");
+      return;
+    }
     if (form.senha !== form.confirmar) {
       setErro("As senhas não são iguais.");
       return;
     }
 
-    const { confirmar, ...dados } = form;
-    const payload = { tipo: "cliente", ...dados };
-
-    console.log("Enviar para o backend:", payload);
-    alert("Cadastro será conectado ao backend!");
+    setCarregando(true);
+    try {
+      const resultado = await chamarApi("/auth/cliente/cadastro", {
+        method: "POST",
+        body: JSON.stringify({
+          nome: form.nome,
+          email: form.email,
+          telefone: form.telefone,
+          cpf: form.cpf,
+          senha: form.senha,
+        }),
+      });
+      limparSessaoCliente();
+      router.replace(`/login?cadastro=sucesso&email=${encodeURIComponent(resultado.cliente.email)}`);
+    } catch (falha) {
+      setErro(falha.message || "Não foi possível criar sua conta. Tente novamente.");
+    } finally {
+      setCarregando(false);
+    }
   }
-
   return (
     <main className="register-page">
       <section className="register" aria-label="Criar conta">
         <div className="register-brand">
-          <img src="/imagens/logo2.png" alt="" />
-          <span>
-            Logi<strong>Track</strong>
-          </span>
+          <img src="/imagens/CAPA.png" alt="LogiTrack" />
         </div>
 
         <h1>Crie sua conta</h1>
@@ -120,6 +147,23 @@ export default function Cadastro() {
                   onChange={(e) =>
                     atualizar("telefone", mascaraTelefone(e.target.value))
                   }
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="register-group full">
+              <label htmlFor="reg-cpf">CPF</label>
+              <div className="register-field">
+                <IdCard size={15} aria-hidden="true" />
+                <input
+                  id="reg-cpf"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="000.000.000-00"
+                  value={form.cpf}
+                  onChange={(e) => atualizar("cpf", mascaraCpf(e.target.value))}
                   required
                 />
               </div>
@@ -182,8 +226,8 @@ export default function Cadastro() {
             </p>
           )}
 
-          <button className="register-submit" type="submit">
-            Criar conta
+          <button className="register-submit" type="submit" disabled={carregando}>
+            {carregando ? "Criando conta..." : "Criar conta"}
           </button>
 
           <div className="register-login">

@@ -1,26 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { chamarApi, salvarSessaoAdmin, salvarSessaoCliente, salvarSessaoMotorista } from "../lib/identificacao";
 import "./page.css";
 
 export default function Login() {
-
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
 
-  function entrar(e) {
-    e.preventDefault();
+  useEffect(() => {
+    const parametros = new URLSearchParams(window.location.search);
+    const emailCadastrado = parametros.get("email");
+    if (emailCadastrado) setEmail(emailCadastrado);
+  }, []);
 
-    alert("Login será conectado ao backend!");
+  async function entrar(event) {
+    event.preventDefault();
+    setErro("");
+    setCarregando(true);
+    try {
+      const opcoes = { method: "POST", body: JSON.stringify({ email, senha }) };
+      try {
+        const resultadoMotorista = await chamarApi("/auth/motorista/login", opcoes);
+        salvarSessaoMotorista(resultadoMotorista.motorista, resultadoMotorista.token);
+        router.replace("/MinhasEntregas");
+        return;
+      } catch (falhaMotorista) {
+        if (falhaMotorista.status !== 401) throw falhaMotorista;
+      }
+      let resultadoCliente = null;
+      try {
+        resultadoCliente = await chamarApi("/auth/cliente/login", opcoes);
+      } catch (falhaCliente) {
+        if (falhaCliente.status !== 401) throw falhaCliente;
+      }
+
+      if (resultadoCliente?.cliente) {
+        salvarSessaoCliente(resultadoCliente.cliente, resultadoCliente.token);
+        router.replace("/Main-usuario");
+      } else {
+        const resultadoAdmin = await chamarApi("/auth/login", opcoes);
+        salvarSessaoAdmin(resultadoAdmin.usuario, resultadoAdmin.token);
+        router.replace("/Dash");
+      }
+    } catch (falha) {
+      setErro(falha.message || "Não foi possível entrar. Tente novamente.");
+    } finally {
+      setCarregando(false);
+    }
   }
 
   return (
     <main className="login-page">
       <section className="login" aria-label="Acesso à conta">
         <div className="centro">
-          <img className="login-brand" src="/imagens/logotipo.png" alt="" />
+          <img className="login-brand" src="/imagens/Logotipo.png" alt="LogiTrack" />
         </div>
         <h1>Logi<span>Track</span></h1>
         <p className="login-subtitle">Faça login para continuar.</p>
@@ -35,7 +75,7 @@ export default function Login() {
               autoComplete="email"
               placeholder="Digite seu e-mail"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(event) => setEmail(event.target.value)}
               required
             />
           </div>
@@ -49,7 +89,7 @@ export default function Login() {
               autoComplete="current-password"
               placeholder="Digite sua senha"
               value={senha}
-              onChange={(e) => setSenha(e.target.value)}
+              onChange={(event) => setSenha(event.target.value)}
               required
             />
             <button
@@ -66,7 +106,10 @@ export default function Login() {
             <a href="/RecuperarSenha">Esqueceu a senha?</a>
           </div>
 
-          <button className="login-submit" type="submit">Entrar</button>
+          {erro && <p className="login-error" role="alert">{erro}</p>}
+          <button className="login-submit" type="submit" disabled={carregando}>
+            {carregando ? "Entrando..." : "Entrar"}
+          </button>
           <div className="cadastro">
             <p>Não possui uma conta? <a href="/Cadastro">Cadastre-se</a></p>
           </div>

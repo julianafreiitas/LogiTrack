@@ -453,6 +453,31 @@
     transform: translateY(-50%);
 }
 
+.motorista-cnh-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.motorista-cnh-categories label {
+  display: inline-flex;
+  min-width: 42px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #29465f;
+  border-radius: 7px;
+  background: #091a2c;
+  color: #dce7f1;
+  padding: 0 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.motorista-cnh-categories input { width: 14px; height: 14px; margin: 0; padding: 0; accent-color: #ff710f; }
+
 .motorista-modal-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -572,3 +597,71 @@
     .motorista-status-cell { grid-template-columns: 82px 82px; gap: 8px; }
     .motorista-status-cell .motorista-details-button { width: 82px; }
 }
+/* Keep the driver page within the viewport and scroll only the driver list. */
+.motoristas-page {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.motoristas-page > .dash {
+    display: flex;
+    height: 100dvh;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.motoristas-page .motorista-content {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.motoristas-page .motorista-table-wrap {
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.motoristas-page .motorista-list-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #10283d;
+}
+
+@media (max-width: 700px) {
+    .motoristas-page {
+        flex-direction: column;
+    }
+
+    .motoristas-page > .sidebar {
+        position: static;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        flex: 0 0 auto;
+    }
+
+    .motoristas-page > .dash {
+        height: 0;
+        flex: 1;
+    }
+}
+
+.motorista-detail-actions button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.motorista-route-warning {
+    margin: 9px 0 0;
+    color: #ffb24e;
+    font-size: 12px;
+}
+
