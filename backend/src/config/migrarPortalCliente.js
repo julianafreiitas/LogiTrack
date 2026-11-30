@@ -69,6 +69,16 @@ export async function migrarPortalCliente() {
     await pool.query("ALTER TABLE motoristas MODIFY categoria_cnh VARCHAR(40) DEFAULT NULL");
   }
 
+  const [[statusMotorista]] = await pool.query(
+    "SELECT COLUMN_TYPE AS tipo FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'motoristas' AND COLUMN_NAME = 'status'",
+  );
+  if (statusMotorista && (!statusMotorista.tipo.includes("Disponível") || !statusMotorista.tipo.includes("Em rota") || !statusMotorista.tipo.includes("Indisponível"))) {
+    // Inclui temporariamente os valores antigos para migrar sem descartar o estado cadastral.
+    await pool.query("ALTER TABLE motoristas MODIFY status ENUM('Ativo', 'Inativo', 'Disponível', 'Em rota', 'Indisponível') NOT NULL DEFAULT 'Disponível'");
+    await pool.query("UPDATE motoristas SET situacao = status, status = 'Disponível' WHERE status IN ('Ativo', 'Inativo')");
+    await pool.query("ALTER TABLE motoristas MODIFY status ENUM('Disponível', 'Em rota', 'Indisponível') NOT NULL DEFAULT 'Disponível'");
+  }
+
   const [[statusEntrega]] = await pool.query(
     "SELECT COLUMN_TYPE AS tipo FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'entregas' AND COLUMN_NAME = 'status'",
   );
