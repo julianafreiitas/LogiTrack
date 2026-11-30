@@ -72,10 +72,19 @@ export async function migrarPortalCliente() {
   const [[statusMotorista]] = await pool.query(
     "SELECT COLUMN_TYPE AS tipo FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'motoristas' AND COLUMN_NAME = 'status'",
   );
-  if (statusMotorista && (!statusMotorista.tipo.includes("Disponível") || !statusMotorista.tipo.includes("Em rota") || !statusMotorista.tipo.includes("Indisponível"))) {
-    // Inclui temporariamente os valores antigos para migrar sem descartar o estado cadastral.
-    await pool.query("ALTER TABLE motoristas MODIFY status ENUM('Ativo', 'Inativo', 'Disponível', 'Em rota', 'Indisponível') NOT NULL DEFAULT 'Disponível'");
-    await pool.query("UPDATE motoristas SET situacao = status, status = 'Disponível' WHERE status IN ('Ativo', 'Inativo')");
+  if (statusMotorista && statusMotorista.tipo !== "enum('Disponível','Em rota','Indisponível')") {
+    // VARCHAR evita truncamento quando a base contém rótulos de versões anteriores.
+    await pool.query("ALTER TABLE motoristas MODIFY status VARCHAR(30) NOT NULL DEFAULT 'Disponível'");
+    await pool.query(`UPDATE motoristas SET
+      situacao = CASE
+        WHEN status IN ('Ativo', 'Inativo') THEN status
+        ELSE situacao
+      END,
+      status = CASE
+        WHEN status IN ('Disponível', 'Em rota', 'Indisponível') THEN status
+        WHEN status IN ('Em Rota', 'A Caminho') THEN 'Em rota'
+        ELSE 'Disponível'
+      END`);
     await pool.query("ALTER TABLE motoristas MODIFY status ENUM('Disponível', 'Em rota', 'Indisponível') NOT NULL DEFAULT 'Disponível'");
   }
 
